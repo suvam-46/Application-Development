@@ -1,0 +1,157 @@
+﻿/* ===== 1. THEME VARIABLES ===== */
+:root {
+    --bg-body: #f5f5f5;
+    --bg-content: #ffffff; /* This ensures your main background stays white/light */
+    --text-color: #000000;
+    --card-bg: #ffffff;
+    --card-border: #eeeeee;
+    
+    /* MODIFIED: Sidebar Blue */
+    --sidebar-bg: #4A90E2; 
+    --sidebar-top-bg: #4082d1; 
+    
+    --nav-hover: rgba(255, 255, 255, 0.15);
+    --hero-gradient: linear-gradient(135deg, #0d6efd 0%, #0042a5 100%);
+}
+
+/* ===== 2. DARK MODE OVERRIDES ===== */
+body.dark-mode {
+    --bg-body: #121212;
+    --bg-content: #1a1a1a;
+    --text-color: #e0e0e0;
+    --card-bg: #242424;
+    --card-border: #333333;
+    
+    --sidebar-bg: #1e2b3c; 
+    --sidebar-top-bg: #16212d;
+    
+    --nav-hover: rgba(255, 255, 255, 0.1);
+    --hero-gradient: linear-gradient(135deg, #093d8d 0%, #00265e 100%);
+}
+
+/* ===== 3. GLOBAL & LAYOUT ===== */
+html, body {
+    height: 100%;
+    margin: 0;
+    background-color: var(--bg-body);
+    color: var(--text-color);
+}
+
+.page {
+    display: flex;
+    flex-direction: row;
+    min-height: 100vh;
+}
+
+main {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    /* ENSURE MAIN BACKGROUND IS NOT BLUE */
+    background-color: var(--bg-body); 
+}
+
+.content {
+    padding: 2rem;
+    /* THIS KEEPS THE CENTER WHITE */
+    background-color: var(--bg-content) !important; 
+    flex: 1;
+}
+
+/* ===== 4. NAVIGATION & SIDEBAR ONLY ===== */
+.sidebar {
+    width: 250px;
+    background-color: var(--sidebar-bg) !important;
+    background-image: none !important;
+    height: 100vh;
+}
+
+/* The top part INSIDE the sidebar */
+.sidebar .top-row {
+    background-color: var(--sidebar-top-bg) !important;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+/* The top part OUTSIDE the sidebar (on the main page) */
+main .top-row {
+    background-color: var(--bg-content) !important;
+    border-bottom: 1px solid var(--card-border);
+}
+
+.nav-link {
+    color: rgba(255, 255, 255, 0.9) !important;
+    padding: 10px 14px;
+    margin: 4px 8px;
+    border-radius: 6px;
+}
+
+.nav-link.active {
+    background-color: rgba(255, 255, 255, 0.25);
+    color: #ffffff !important;
+}
+
+/* ===== 5. DASHBOARD & CARDS ===== */
+/* These stay clean and light */
+.menu-card, .calendar-card {
+    background: var(--card-bg);
+    border: 1px solid var(--card-border);
+    color: var(--text-color);
+}
+/* ===== 6. CALENDAR STYLES ===== */
+.calendar-grid {
+    display: grid;
+    grid-template-columns: repeat(7, 1fr);
+    gap: 10px;
+    text-align: center;
+}
+
+.day-header {
+    font-weight: bold;
+    color: #6f42c1;
+    padding-bottom: 10px;
+}
+
+.calendar-day {
+    aspect-ratio: 1 / 1;
+    border: 1px solid var(--card-border);
+    border-radius: 8px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    background-color: var(--card-bg);
+}
+
+.calendar-day.has-entry {
+    background-color: rgba(111, 66, 193, 0.1); 
+    border-color: #6f42c1;
+    font-weight: bold;
+}
+
+/* ===== 7. INPUTS & ALERTS ===== */
+.custom-input {
+    background-color: var(--card-bg);
+    color: var(--text-color);
+    border: 1px solid var(--card-border);
+    border-radius: 10px;
+    padding: 12px;
+    margin-bottom: 10px;
+    width: 100%;
+    transition: border-color 0.3s, background 0.3s;
+}
+
+.custom-input:focus {
+    outline: none;
+    border-color: #0d6efd;
+    box-shadow: 0 0 0 0.25rem rgba(13, 110, 253, 0.25);
+}
+
+.btn-action {
+    margin-top: 15px;
+    background-color: #0d6efd;
+    color: white;
+    border: none;
+    padding: 8px 20px;
+    border-radius: 20px;
+    font-weight: 600;
+}

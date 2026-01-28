@@ -1,0 +1,255 @@
+﻿@page "/"
+@inject NavigationManager NavManager
+
+<div class="home-container">
+
+    @* --- Professional Hero Section (Refined Journal Aesthetic) --- *@
+    <div class="hero-wrapper">
+        <div class="hero-card shadow-lg">
+            <div class="hero-overlay">
+                <div class="content-box p-5 animate-fade-up">
+
+                    <div class="d-inline-flex align-items-center px-3 py-1 rounded-pill glass-badge mb-4">
+                        <span class="sparkle-icon">🖋️</span>
+                        <span class="badge-text ms-2">Your Thoughts, Preserved</span>
+                    </div>
+
+                    <h1 class="display-2 fw-black main-title">Notespace</h1>
+                    <p class="lead-text mb-5">
+                        Capture life's fleeting moments in a <span class="highlight">timeless digital archive</span>. Simple, elegant, and entirely yours.
+                    </p>
+
+                    <div class="button-group">
+                        <button class="btn btn-primary-custom" @onclick='() => NavManager.NavigateTo("/journal")'>
+                            <i class="bi bi-pencil-fill me-2"></i>Write Entry
+                        </button>
+                        <button class="btn btn-glass-custom" @onclick='() => NavManager.NavigateTo("/dashboard")'>
+                            <i class="bi bi-bar-chart-fill me-2"></i>Statistics
+                        </button>
+                    </div>
+
+                </div>
+            </div>
+        </div>
+    </div>
+
+    @* --- Dashboard-Linked Feature Section --- *@
+    <div class="container main-content">
+        <div class="row g-4 justify-content-center">
+
+            @* Feature 1: Memory Calendar *@
+            <div class="col-lg-5 col-md-6">
+                <div class="premium-card" @onclick='() => NavManager.NavigateTo("/calendar")'>
+                    <div class="card-body-content">
+                        <div class="icon-circle icon-gold">
+                            <i class="bi bi-calendar-check"></i>
+                        </div>
+                        <div class="text-content">
+                            <h4>Consistency Tracker</h4>
+                            <p>View your writing streaks and monthly milestones. Never miss a day of self-reflection.</p>
+                        </div>
+                        <div class="stat-preview">
+                            <i class="bi bi-arrow-right-circle-fill me-2"></i>
+                            <span class="stat-label">Open Your Memory Map</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            @* Feature 2: Insight Engine (The Pulse) *@
+            <div class="col-lg-5 col-md-6">
+                <div class="premium-card" @onclick='() => NavManager.NavigateTo("/dashboard")'>
+                    <div class="card-body-content">
+                        <div class="icon-circle icon-emerald">
+                            <i class="bi bi-heart-pulse-fill"></i>
+                        </div>
+                        <div class="text-content">
+                            <h4>Emotional Analytics</h4>
+                            <p>Review your mood trends and keyword clouds to see what's been on your mind lately.</p>
+                        </div>
+                        <div class="stat-preview">
+                            <i class="bi bi-lightning-charge-fill me-2"></i>
+                            <span class="stat-label">Analyze Growth Patterns</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+        </div>
+    </div>
+
+    @* --- Footer --- *@
+    <footer class="text-center py-5">
+        <div class="security-tag">
+            <i class="bi bi-lock-fill me-2"></i>
+            PRIVATE & LOCAL · NO DATA LEAVES THIS DEVICE
+        </div>
+    </footer>
+
+</div>
+
+<style>
+    :root {
+        --primary-gradient: linear-gradient(135deg, #2c3e50 0%, #000000 100%);
+        --text-dark: #2d3436;
+        --journal-highlight: #ffccbc; /* Brighter peach for contrast */
+    }
+
+    .home-container {
+        background-color: #fdfbf7; 
+        min-height: 100vh;
+        font-family: 'Playfair Display', serif;
+    }
+
+    /* Hero Section */
+    .hero-card {
+        background: url('https://images.unsplash.com/photo-1455390582262-044cdead277a?auto=format&fit=crop&q=80&w=2000');
+        background-size: cover;
+        background-position: center;
+        height: 600px;
+        border-radius: 24px;
+        position: relative;
+        overflow: hidden;
+        border: 1px solid rgba(0,0,0,0.05);
+    }
+
+    .hero-overlay {
+        background: linear-gradient(to right, rgba(0,0,0,0.75) 0%, rgba(0,0,0,0.4) 50%, rgba(0,0,0,0.1) 100%);
+        height: 100%;
+        display: flex;
+        align-items: center;
+    }
+
+    .main-title {
+        font-weight: 800;
+        color: #ffffff;
+        letter-spacing: -1px;
+        margin-bottom: 1rem;
+    }
+
+    .lead-text {
+        color: #ffffff !important;
+        max-width: 550px;
+        font-size: 1.25rem;
+        line-height: 1.6;
+        text-shadow: 0px 2px 4px rgba(0, 0, 0, 0.4);
+        margin-bottom: 2.5rem !important;
+    }
+
+    .highlight {
+        color: var(--journal-highlight);
+        font-weight: 700;
+    }
+
+    /* Buttons */
+    .btn-primary-custom {
+        background: #ffffff;
+        color: #000000;
+        border: none;
+        padding: 14px 30px;
+        border-radius: 10px;
+        font-weight: 700;
+        transition: 0.3s;
+        box-shadow: 0 4px 15px rgba(0,0,0,0.2);
+    }
+
+    .btn-glass-custom {
+        background: rgba(255,255,255,0.1);
+        backdrop-filter: blur(10px);
+        color: #ffffff;
+        border: 1px solid rgba(255,255,255,0.4);
+        padding: 14px 30px;
+        border-radius: 10px;
+        margin-left: 10px;
+        transition: 0.3s;
+    }
+
+    .btn-primary-custom:hover { background: #f1f2f6; transform: translateY(-2px); }
+    .btn-glass-custom:hover { background: rgba(255,255,255,0.2); transform: translateY(-2px); border-color: white; }
+
+    /* Feature Cards */
+    .main-content {
+        margin-top: -60px;
+        position: relative;
+        z-index: 10;
+    }
+
+    .premium-card {
+        background: #ffffff;
+        border-radius: 20px;
+        padding: 35px;
+        border: 1px solid #e9ecef;
+        cursor: pointer;
+        transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+        box-shadow: 0 15px 35px rgba(0,0,0,0.05);
+        height: 100%;
+    }
+
+    .premium-card:hover {
+        transform: translateY(-10px);
+        box-shadow: 0 20px 45px rgba(0,0,0,0.1);
+        border-color: #2d3436;
+    }
+
+    .icon-circle {
+        width: 48px;
+        height: 48px;
+        border-radius: 12px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 1.25rem;
+        margin-bottom: 20px;
+    }
+
+    .icon-gold { background: #fff9db; color: #f08c00; }
+    .icon-emerald { background: #ebfbee; color: #2f9e44; }
+
+    .stat-preview {
+        margin-top: 20px;
+        padding-top: 15px;
+        border-top: 1px solid #f1f3f5;
+        display: flex;
+        align-items: center;
+        color: #adb5bd;
+        transition: color 0.3s;
+    }
+
+    .premium-card:hover .stat-preview {
+        color: var(--text-dark);
+    }
+
+    .stat-label {
+        font-size: 0.8rem;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 1px;
+    }
+
+    /* Footer & Badge */
+    .security-tag {
+        color: #adb5bd;
+        font-size: 0.7rem;
+        font-weight: 700;
+        letter-spacing: 2px;
+    }
+
+    .glass-badge {
+        background: rgba(255, 255, 255, 0.15);
+        border: 1px solid rgba(255, 255, 255, 0.3);
+        backdrop-filter: blur(5px);
+    }
+
+    .badge-text {
+        color: white;
+        font-weight: 600;
+        font-size: 0.85rem;
+    }
+
+    /* Animation */
+    @@keyframes fadeUp {
+        from { opacity: 0; transform: translateY(20px); }
+        to { opacity: 1; transform: translateY(0); }
+    }
+    .animate-fade-up { animation: fadeUp 0.8s ease-out forwards; }
+</style>

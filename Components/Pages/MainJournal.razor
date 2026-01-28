@@ -1,0 +1,394 @@
+@page "/journal"
+@using JournalApp.Models
+@using JournalApp.Services
+@inject DatabaseService DbService
+@inject NavigationManager NavManager
+@inject IJSRuntime JSRuntime
+
+<style>
+    /* --- Namespace Journal System --- */
+    :root {
+        --ns-bg: #f8f9fa;
+        --ns-accent: #2d3436;
+        --ns-header: #1e272e;
+        --ns-card: #ffffff;
+        --ns-border: #e9ecef;
+        --ns-blue: #0984e3;
+        --ns-text-muted: #636e72;
+    }
+
+    .journal-workspace {
+        background-color: var(--ns-bg);
+        min-height: 100vh;
+        font-family: 'Inter', sans-serif;
+        color: var(--ns-accent);
+        padding-bottom: 5rem;
+    }
+
+    /* --- Elegant Header --- */
+    .ns-journal-header {
+        background: var(--ns-header);
+        color: white;
+        padding: 2.5rem 0;
+        border-bottom: 4px solid var(--ns-blue);
+        margin-bottom: 3rem;
+    }
+
+    .header-indicator {
+        width: 8px;
+        height: 8px;
+        background: var(--ns-blue);
+        border-radius: 2px;
+        box-shadow: 0 0 10px rgba(9, 132, 227, 0.5);
+    }
+
+    /* --- Layout Components --- */
+    .ns-editor-card {
+        background: white;
+        border: 1px solid var(--ns-border);
+        border-radius: 20px;
+        padding: 2.5rem;
+        box-shadow: 0 10px 30px rgba(0,0,0,0.04);
+    }
+
+    .ns-sidebar-label {
+        font-size: 0.7rem;
+        font-weight: 800;
+        text-transform: uppercase;
+        letter-spacing: 1.2px;
+        color: var(--ns-text-muted);
+        margin-bottom: 0.8rem;
+        display: block;
+    }
+
+    /* --- Custom Inputs --- */
+    .ns-input-flat {
+        border: none;
+        border-bottom: 2px solid var(--ns-border);
+        border-radius: 0;
+        padding: 0.75rem 0;
+        font-weight: 700;
+        font-size: 1.5rem;
+        width: 100%;
+        margin-bottom: 2rem;
+        transition: 0.3s;
+    }
+
+    .ns-input-flat:focus {
+        outline: none;
+        border-color: var(--ns-blue);
+    }
+
+    /* --- Rich Editor --- */
+    .ns-toolbar {
+        background: #f1f2f6;
+        border-radius: 12px 12px 0 0;
+        padding: 8px;
+        border: 1px solid var(--ns-border);
+        border-bottom: none;
+    }
+
+    .rich-editor {
+        border: 1px solid var(--ns-border);
+        border-radius: 0 0 12px 12px;
+        padding: 1.5rem;
+        background: white;
+        min-height: 400px;
+        font-family: 'Georgia', serif;
+        font-size: 1.1rem;
+        line-height: 1.8;
+        outline: none;
+    }
+
+    /* --- Tag & Mood Pills --- */
+    .ns-pill {
+        font-size: 0.75rem;
+        font-weight: 600;
+        padding: 6px 14px;
+        border-radius: 8px;
+        cursor: pointer;
+        transition: 0.2s;
+        border: 1px solid transparent;
+        background: #f1f2f6;
+    }
+
+    .ns-pill.active-positive { background: #00b894; color: white; }
+    .ns-pill.active-neutral { background: #636e72; color: white; }
+    .ns-pill.active-negative { background: #d63031; color: white; }
+    .ns-pill.active-tag { background: var(--ns-blue); color: white; }
+
+    .btn-ns-save {
+        background: var(--ns-blue);
+        color: white;
+        font-weight: 700;
+        border-radius: 12px;
+        padding: 14px;
+        border: none;
+        width: 100%;
+        transition: 0.2s;
+    }
+
+    .btn-ns-save:hover { opacity: 0.9; transform: translateY(-2px); }
+</style>
+
+<div class="journal-workspace">
+    @* --- System Header --- *@
+    <div class="ns-journal-header">
+        <div class="container">
+            <div class="d-flex align-items-center gap-2 mb-1">
+                <div class="header-indicator"></div>
+                <span class="text-uppercase small opacity-50 fw-bold" style="letter-spacing: 3px;">Archive // Creation</span>
+            </div>
+            <h1 class="display-6 fw-bold mb-0">New Entry</h1>
+            <p class="opacity-50 small font-monospace">SYSTEM_DATE: @EntryDate.ToString("yyyy.MM.dd")</p>
+        </div>
+    </div>
+
+    <div class="container">
+        <div class="row g-4">
+            @* --- Left Side: Content --- *@
+            <div class="col-lg-8">
+                <div class="ns-editor-card">
+                    @if (!string.IsNullOrEmpty(Message))
+                    {
+                        <div class="alert @(IsError ? "alert-danger" : "alert-success") border-0 rounded-4 shadow-sm mb-4">
+                            @(IsError ? "× " : "✓ ") @Message
+                        </div>
+                    }
+
+                    <input @bind="Title" class="ns-input-flat" placeholder="Entry Title..." />
+
+                    <div class="mb-4">
+                        <div class="ns-toolbar d-flex gap-1">
+                            <button class="btn btn-sm btn-light" @onclick='() => Format("bold")'><i class="bi bi-type-bold"></i></button>
+                            <button class="btn btn-sm btn-light" @onclick='() => Format("italic")'><i class="bi bi-type-italic"></i></button>
+                            <button class="btn btn-sm btn-light border-end" @onclick='() => Format("underline")'><i class="bi bi-type-underline"></i></button>
+                            
+                            <button class="btn btn-sm btn-light" @onclick="ToggleStyleMenu"><i class="bi bi-type-h"></i></button>
+                            <button class="btn btn-sm btn-light" @onclick='() => Format("insertUnorderedList")'><i class="bi bi-list-ul"></i></button>
+                            <button class="btn btn-sm btn-light" @onclick="AddLink"><i class="bi bi-link-45deg"></i></button>
+                        </div>
+                        
+                        <div id="editor" contenteditable="true" class="rich-editor" @oninput="UpdateContent"></div>
+                    </div>
+                </div>
+            </div>
+
+            @* --- Right Side: Metadata --- *@
+            <div class="col-lg-4">
+                <div class="ns-editor-card p-4">
+                    @* --- Mood System --- *@
+                    <section class="mb-4">
+                        <span class="ns-sidebar-label">Primary_Mood</span>
+                        <select class="form-select border-0 bg-light rounded-3 mb-3" @onchange="OnPrimaryChange">
+                            <option value="">Select Category</option>
+                            <option value="Positive">😊 Positive</option>
+                            <option value="Neutral">😐 Neutral</option>
+                            <option value="Negative">😔 Negative</option>
+                        </select>
+
+                        <span class="ns-sidebar-label">Nuance_Tags</span>
+                        <div class="d-flex flex-wrap gap-2 mb-3">
+                            @if (string.IsNullOrEmpty(PrimaryMood))
+                            {
+                                <span class="small text-muted opacity-50 italic">Select a category first...</span>
+                            }
+                            else
+                            {
+                                @foreach (var mood in GetFilteredMoods())
+                                {
+                                    <span class="ns-pill @(SelectedSecondaryMoods.Contains(mood) ? GetActiveBadgeClass() : "")" 
+                                          @onclick="() => ToggleSecondaryMood(mood)">@mood</span>
+                                }
+                            }
+                        </div>
+                    </section>
+
+                    @* --- Tag System --- *@
+                    <section class="mb-4">
+                        <span class="ns-sidebar-label">Archive_Tags</span>
+                        <div class="input-group input-group-sm mb-3">
+                            <input type="text" class="form-control bg-light border-0" placeholder="Custom tag..." @bind="TagInput" @onkeyup="HandleTagEnter" />
+                            <button class="btn btn-dark" @onclick="AddCustomTag">Add</button>
+                        </div>
+
+                        <div class="tag-cloud p-3 bg-light rounded-3" style="max-height: 150px; overflow-y: auto;">
+                            <div class="d-flex flex-wrap gap-1">
+                                @foreach (var tag in PredefinedTags.OrderBy(t => t))
+                                {
+                                    <span class="ns-pill @(SelectedTags.Contains(tag) ? "active-tag" : "")" 
+                                          @onclick="() => ToggleTag(tag)">#@tag</span>
+                                }
+                            </div>
+                        </div>
+                    </section>
+
+                    <button class="btn-ns-save shadow-sm mb-3" @onclick="SaveEntry" disabled="@IsProcessing">
+                        @if (IsProcessing) { <span class="spinner-border spinner-border-sm me-2"></span> }
+                        <span>EXECUTE_SAVE</span>
+                    </button>
+
+                    <button class="btn btn-link w-100 text-muted small text-decoration-none" @onclick='() => NavManager.NavigateTo("/dashboard")'>
+                        <i class="bi bi-arrow-left me-1"></i> Return to Root
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@* Style Dropdown Menu (Fixed position) *@
+@if (isStyleMenuOpen)
+{
+    <div class="position-fixed top-0 start-0 w-100 h-100" style="z-index:1040;" @onclick="ToggleStyleMenu"></div>
+    <div class="card shadow border-0 p-2 position-absolute" style="z-index: 1050; width: 180px; top: 380px; left: 350px;">
+        <button class="btn btn-sm btn-light text-start mb-1" @onclick='() => ApplyStyle("H1")'><b>Heading 1</b></button>
+        <button class="btn btn-sm btn-light text-start mb-1" @onclick='() => ApplyStyle("H2")'><b>Heading 2</b></button>
+        <button class="btn btn-sm btn-light text-start" @onclick='() => ApplyStyle("P")'>Normal Text</button>
+    </div>
+}
+
+@code {
+    // [Keep your existing @code block exactly as it is - all logic remains functional]
+    private string Title { get; set; } = "";
+    private string Content { get; set; } = "";
+    private string PrimaryMood { get; set; } = "";
+    private List<string> SelectedSecondaryMoods = new();
+    private string TagInput { get; set; } = "";
+    private List<string> SelectedTags = new();
+    private DateTime EntryDate { get; set; } = DateTime.Today;
+    private string Message { get; set; } = "";
+    private bool IsError;
+    private bool IsProcessing;
+    private bool isStyleMenuOpen = false;
+
+    private readonly List<string> PositiveOptions = new() { "Happy", "Excited", "Relaxed", "Grateful", "Confident" };
+    private readonly List<string> NeutralOptions = new() { "Calm", "Thoughtful", "Curious", "Nostalgic", "Bored" };
+    private readonly List<string> NegativeOptions = new() { "Sad", "Angry", "Stressed", "Lonely", "Anxious" };
+
+    private readonly List<string> PredefinedTags = new() 
+    { 
+        "Work", "Family", "Health", "Fitness", "Travel", "Food", "Hobby", "Finance", 
+        "Learning", "Ideas", "Gratitude", "Goals", "Productivity", "Dream", "Social",
+        "Home", "Nature", "Relax", "Stressful", "Achievement", "Self-Care", "Books",
+        "Movies", "Music", "Routine", "Weekend", "Project", "Weather", "Pet", "Reflection",
+        "Motivation", "Coding", "Relationship", "Spiritual"
+    };
+
+    private void OnPrimaryChange(ChangeEventArgs e)
+    {
+        PrimaryMood = e.Value?.ToString() ?? "";
+        SelectedSecondaryMoods.Clear(); 
+    }
+
+    private List<string> GetFilteredMoods() => PrimaryMood switch
+    {
+        "Positive" => PositiveOptions,
+        "Neutral" => NeutralOptions,
+        "Negative" => NegativeOptions,
+        _ => new List<string>()
+    };
+
+    private string GetActiveBadgeClass() => PrimaryMood switch
+    {
+        "Positive" => "active-positive",
+        "Neutral" => "active-neutral",
+        "Negative" => "active-negative",
+        _ => "active-tag"
+    };
+
+    private void ToggleSecondaryMood(string mood)
+    {
+        if (SelectedSecondaryMoods.Contains(mood)) SelectedSecondaryMoods.Remove(mood);
+        else SelectedSecondaryMoods.Add(mood);
+    }
+
+    private void ToggleStyleMenu() => isStyleMenuOpen = !isStyleMenuOpen;
+
+    private async Task ApplyStyle(string tag)
+    {
+        await Format("formatBlock", tag);
+        isStyleMenuOpen = false;
+    }
+
+    private void ToggleTag(string tag)
+    {
+        if (SelectedTags.Contains(tag)) SelectedTags.Remove(tag);
+        else if (!SelectedTags.Contains(tag)) SelectedTags.Add(tag);
+    }
+
+    private void AddCustomTag()
+    {
+        if (!string.IsNullOrWhiteSpace(TagInput))
+        {
+            var cleanTag = TagInput.Trim().Replace("#", "");
+            if (!SelectedTags.Contains(cleanTag)) SelectedTags.Add(cleanTag);
+            TagInput = "";
+        }
+    }
+
+    private void HandleTagEnter(KeyboardEventArgs e) { if (e.Key == "Enter") AddCustomTag(); }
+
+    private async Task Format(string command, string value = null) => 
+        await JSRuntime.InvokeVoidAsync("eval", $"document.execCommand('{command}', false, {(value == null ? "null" : $"'{value}'")})");
+
+    private async Task AddLink()
+    {
+        var url = await JSRuntime.InvokeAsync<string>("prompt", "Enter the URL:");
+        if (!string.IsNullOrWhiteSpace(url)) await Format("createLink", url);
+    }
+    
+    private async Task UpdateContent() => 
+        Content = await JSRuntime.InvokeAsync<string>("eval", "document.getElementById('editor').innerHTML");
+
+    private async Task SaveEntry()
+    {
+        await UpdateContent();
+
+        if (string.IsNullOrWhiteSpace(Title) || string.IsNullOrWhiteSpace(Content) || string.IsNullOrWhiteSpace(PrimaryMood))
+        {
+            ShowMessage("Please complete all sections before archiving.", true);
+            return;
+        }
+
+        IsProcessing = true;
+        try
+        {
+            if (DbService.GetEntryByDate(EntryDate.Date) != null)
+            {
+                ShowMessage("An entry already exists for today.", true);
+                IsProcessing = false;
+                return; 
+            }
+
+            var tagString = string.Join(" ", SelectedTags.Select(t => $"#{t}"));
+            var secondaryMoodStr = SelectedSecondaryMoods.Any() ? " | Others: " + string.Join(", ", SelectedSecondaryMoods) : "";
+
+            var entry = new JournalEntry
+            {
+                Title = Title,
+                Content = Content + $"<br/><small class='text-muted'>{tagString}</small>", 
+                PrimaryMood = PrimaryMood + secondaryMoodStr,
+                Category = "Personal",
+                CreatedAt = EntryDate.Date
+            };
+
+            DbService.AddEntry(entry);
+            ShowMessage("Archived successfully.", false);
+            await ClearForm();
+            await Task.Delay(1000);
+            NavManager.NavigateTo("/dashboard");
+        }
+        catch (Exception ex) { ShowMessage("Error: " + ex.Message, true); }
+        finally { IsProcessing = false; }
+    }
+
+    private async Task ClearForm()
+    {
+        Title = ""; Content = ""; PrimaryMood = ""; SelectedTags.Clear(); SelectedSecondaryMoods.Clear();
+        await JSRuntime.InvokeVoidAsync("eval", "document.getElementById('editor').innerHTML = ''");
+        StateHasChanged();
+    }
+
+    private void ShowMessage(string text, bool isError) { Message = text; IsError = isError; StateHasChanged(); }
+}

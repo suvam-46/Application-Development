@@ -1,0 +1,545 @@
+@page "/dashboard"
+@using JournalApp.Models
+@using JournalApp.Services
+@using System.Text.RegularExpressions
+@using Microsoft.Maui.Storage
+@inject DatabaseService DbService
+@inject SecurityService Security
+@inject NavigationManager NavManager
+@inject IJSRuntime JSRuntime
+@inject ExportService ExportSvc
+
+<style>
+    /* --- Namespace Design System --- */
+    :root {
+        --ns-bg: #f8f9fa;
+        --ns-accent: #2d3436;
+        --ns-header: #1e272e;
+        --ns-card: #ffffff;
+        --ns-border: #e9ecef;
+        --ns-text-muted: #636e72;
+        --ns-blue: #0984e3;
+    }
+
+    .namespace-dashboard {
+        background-color: var(--ns-bg);
+        min-height: 100vh;
+        font-family: 'Inter', -apple-system, sans-serif;
+        color: var(--ns-accent);
+    }
+
+    /* --- Elegant System Header --- */
+    .ns-header-banner {
+        background: var(--ns-header);
+        color: white;
+        padding: 3.5rem 0 5.5rem 0;
+        border-bottom: 4px solid var(--ns-blue);
+    }
+
+    .header-indicator {
+        width: 8px;
+        height: 8px;
+        background: var(--ns-blue);
+        border-radius: 2px;
+        box-shadow: 0 0 10px rgba(9, 132, 227, 0.5);
+    }
+
+    .ns-vault-pill {
+        background: rgba(255, 255, 255, 0.05);
+        border: 1px solid rgba(255, 255, 255, 0.1);
+        padding: 12px 20px;
+        border-radius: 12px;
+        backdrop-filter: blur(8px);
+    }
+
+    /* --- Stat Cards --- */
+    .ns-stat-grid {
+        margin-top: -45px;
+        margin-bottom: 3rem;
+    }
+
+    .ns-card {
+        background: var(--ns-card);
+        border: 1px solid var(--ns-border);
+        border-radius: 16px;
+        padding: 1.5rem;
+        box-shadow: 0 4px 12px rgba(0,0,0,0.03);
+        transition: transform 0.2s, box-shadow 0.2s;
+    }
+
+    .ns-card:hover {
+        transform: translateY(-4px);
+        box-shadow: 0 10px 20px rgba(0,0,0,0.06);
+    }
+
+    .ns-stat-val {
+        font-size: 1.3rem;
+        font-weight: 700;
+        margin-top: 5px;
+    }
+
+    .ns-stat-label {
+        font-size: 0.65rem;
+        font-weight: 800;
+        text-transform: uppercase;
+        color: var(--ns-text-muted);
+        letter-spacing: 1px;
+    }
+
+    /* --- Search & Filters --- */
+    .ns-filter-shelf {
+        background: white;
+        border-radius: 18px;
+        border: 1px solid var(--ns-border);
+        padding: 1.5rem;
+    }
+
+    .ns-tag {
+        background: #f1f2f6;
+        color: #2f3542;
+        padding: 6px 14px;
+        border-radius: 8px;
+        font-size: 0.8rem;
+        font-weight: 600;
+        cursor: pointer;
+        transition: 0.2s;
+    }
+
+    .ns-tag.active-tag { background: var(--ns-blue); color: white; }
+
+    /* --- Timeline --- */
+    .ns-entry-row {
+        background: white;
+        border: 1px solid var(--ns-border);
+        border-radius: 14px;
+        padding: 1.2rem 1.5rem;
+        margin-bottom: 1rem;
+        display: flex;
+        align-items: center;
+        transition: 0.2s;
+    }
+
+    .ns-entry-row:hover { border-color: var(--ns-blue); }
+
+    .ns-date-box {
+        width: 60px;
+        text-align: center;
+        border-right: 2px solid #f1f2f6;
+        margin-right: 1.5rem;
+        padding-right: 1.5rem;
+    }
+
+    /* --- Utilities --- */
+    .font-monospace { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace !important; }
+    .btn-ns-primary { background: var(--ns-blue); color: white; font-weight: 700; border-radius: 10px; border: none; padding: 10px 20px; }
+    .journal-render { font-family: 'Georgia', serif; font-size: 1.15rem; line-height: 1.8; color: #2d3436; }
+    
+    /* Editor Styles */
+    .ns-editor-area {
+        min-height: 300px;
+        border: 1px solid var(--ns-border);
+        border-radius: 12px;
+        padding: 1rem;
+        outline: none;
+        background: #fff;
+    }
+</style>
+
+<div class="namespace-dashboard">
+    @* --- Header --- *@
+    <div class="ns-header-banner">
+        <div class="container d-flex justify-content-between align-items-center flex-wrap">
+            <div>
+                <div class="d-flex align-items-center gap-2 mb-1">
+                    <div class="header-indicator"></div>
+                    <span class="text-uppercase small opacity-50 fw-bold" style="letter-spacing: 3px;">Index // Root</span>
+                </div>
+                <h1 class="display-6 fw-bold mb-0" style="letter-spacing: -1.5px; font-weight: 800;">Personal Archive</h1>
+                <div class="d-flex align-items-center mt-2">
+                    <span class="badge rounded-pill bg-primary bg-opacity-10 text-primary border border-primary border-opacity-25 px-3 py-1" style="font-size: 0.7rem;">
+                        <i class="bi bi-database-fill me-1"></i> @TotalEntries ENTRIES_STORED
+                    </span>
+                    <span class="ms-3 text-muted small font-monospace opacity-75">v2.0.26_STABLE</span>
+                </div>
+            </div>
+
+            <div class="ns-vault-pill mt-3 mt-md-0">
+                @if (!Security.IsPinSet())
+                {
+                    <div class="input-group input-group-sm">
+                        <input type="password" class="form-control bg-dark border-0 text-white" placeholder="Set PIN" maxlength="4" @bind="SettingsPin" />
+                        <button class="btn btn-primary btn-sm" @onclick="UpdatePin">Secure</button>
+                    </div>
+                }
+                else if (!IsChangingPin)
+                {
+                    <div class="d-flex align-items-center gap-3">
+                        <span class="small fw-bold text-white"><i class="bi bi-shield-lock-fill me-2 text-info"></i>VAULT_LOCKED</span>
+                        <button class="btn btn-link btn-sm text-white opacity-50 p-0 text-decoration-none" @onclick="() => IsChangingPin = true">Update</button>
+                    </div>
+                }
+                else
+                {
+                    <div class="d-flex gap-2">
+                        <input type="password" class="form-control form-control-sm bg-dark border-0 text-white" placeholder="Old" @bind="OldPinInput" />
+                        <input type="password" class="form-control form-control-sm bg-dark border-0 text-white" placeholder="New" @bind="SettingsPin" />
+                        <button class="btn btn-success btn-sm" @onclick="ChangePinSafe">Save</button>
+                    </div>
+                }
+            </div>
+        </div>
+    </div>
+
+    <div class="container">
+        @* --- Analytics --- *@
+        <div class="row g-3 ns-stat-grid">
+            @{
+                var stats = new[] {
+                    (Icon: "bi-emoji-smile", Label: "Dominant Mood", Val: FrequentMood, Color: "#0984e3"),
+                    (Icon: "bi-fire", Label: "Active Streak", Val: CurrentStreak + " Days", Color: "#e17055"),
+                    (Icon: "bi-trophy", Label: "Peak Streak", Val: LongestStreak + " Days", Color: "#fdcb6e"),
+                    (Icon: "bi-layers", Label: "Archive Size", Val: TotalEntries.ToString(), Color: "#00b894"),
+                    (Icon: "bi-chat-left-text", Label: "Avg Lexicon", Val: AvgWordCount.ToString(), Color: "#6c5ce7"),
+                    (Icon: "bi-slash-circle", Label: "Void Days", Val: MissedDaysCount.ToString(), Color: "#d63031")
+                };
+            }
+            @foreach (var s in stats)
+            {
+                <div class="col-6 col-md-4 col-lg-2">
+                    <div class="ns-card text-center text-md-start">
+                        <i class="bi @s.Icon" style="color: @s.Color; font-size: 1.2rem;"></i>
+                        <div class="ns-stat-label mt-2">@s.Label</div>
+                        <div class="ns-stat-val">@s.Val</div>
+                    </div>
+                </div>
+            }
+        </div>
+
+        @* --- Filters --- *@
+        <div class="ns-filter-shelf shadow-sm mb-5">
+            <div class="row g-3">
+                <div class="col-12">
+                    <div class="d-flex flex-wrap gap-2 mb-2">
+                        @foreach (var tag in TagBreakdown.Take(12))
+                        {
+                            <span class="ns-tag @(SearchInput.Contains($"#{tag.Key}") ? "active-tag" : "")" @onclick="() => SearchByTag(tag.Key)">
+                                #@tag.Key <small class="opacity-50 ms-1">@tag.Value</small>
+                            </span>
+                        }
+                    </div>
+                </div>
+                <div class="col-md-5">
+                    <input type="text" class="form-control bg-light border-0 py-2" placeholder="Query records..." @bind="SearchInput" />
+                </div>
+                <div class="col-md-3">
+                    <input type="date" class="form-control bg-light border-0 py-2" @bind="SelectedDateFilter" />
+                </div>
+                <div class="col-md-2">
+                    <select class="form-select bg-light border-0 py-2" @bind="FilterMood">
+                        <option value="">All Moods</option>
+                        <option value="Positive">Positive</option>
+                        <option value="Neutral">Neutral</option>
+                        <option value="Negative">Negative</option>
+                    </select>
+                </div>
+                <div class="col-md-2">
+                    <button class="btn btn-ns-primary w-100" @onclick="ApplySearch">Execute</button>
+                </div>
+            </div>
+        </div>
+
+        @* --- History --- *@
+        <div class="pb-5">
+            <h6 class="text-uppercase small fw-bold text-muted mb-4 ls-2">Chronological_Index</h6>
+            @foreach (var entry in FilteredEntries)
+            {
+                <div class="ns-entry-row shadow-sm">
+                    <div class="ns-date-box">
+                        <div class="fw-bold h4 mb-0">@entry.CreatedAt.Day</div>
+                        <div class="text-uppercase small opacity-50 fw-bold">@entry.CreatedAt.ToString("MMM")</div>
+                    </div>
+                    <div class="flex-grow-1">
+                        <div class="d-flex align-items-center gap-2">
+                            <span class="fs-5">@GetMoodEmoji(entry.PrimaryMood)</span>
+                            <h6 class="fw-bold mb-0">@entry.Title</h6>
+                        </div>
+                        <div class="small text-muted mt-1">@entry.CreatedAt.ToString("hh:mm tt") • @GetWordCount(entry.Content) words</div>
+                    </div>
+                    <div class="d-flex gap-2">
+                        <button class="btn btn-sm btn-outline-dark rounded-pill px-3" @onclick="() => HandleViewRequest(entry)">View</button>
+                        <button class="btn btn-sm btn-light border rounded-pill" @onclick="() => StartEdit(entry)"><i class="bi bi-pencil"></i></button>
+                        <button class="btn btn-sm btn-light border rounded-pill text-danger" @onclick="() => DeleteEntry(entry.Id)"><i class="bi bi-trash"></i></button>
+                    </div>
+                </div>
+            }
+        </div>
+    </div>
+</div>
+
+@* --- View Modal --- *@
+@if (viewingEntry != null)
+{
+    <div class="modal-backdrop fade show"></div>
+    <div class="modal d-block" tabindex="-1">
+        <div class="modal-dialog modal-dialog-centered modal-lg">
+            <div class="modal-content shadow-lg border-0">
+                <div class="modal-header border-0 bg-light p-4">
+                    <div>
+                        <span class="badge bg-primary bg-opacity-10 text-primary mb-2">@viewingEntry.PrimaryMood</span>
+                        <h4 class="modal-title fw-bold">@viewingEntry.Title</h4>
+                        <div class="small text-muted">@viewingEntry.CreatedAt.ToString("dddd, MMMM dd, yyyy")</div>
+                    </div>
+                    <button type="button" class="btn-close" @onclick="() => viewingEntry = null"></button>
+                </div>
+                <div class="modal-body p-4">
+                    <div class="journal-render p-4 bg-white border rounded-4">
+                        @((MarkupString)viewingEntry.Content)
+                    </div>
+                </div>
+                <div class="modal-footer border-0">
+                    <button class="btn btn-outline-success rounded-pill" @onclick="() => ExportToPdf(viewingEntry)">Export PDF</button>
+                    <button class="btn btn-dark rounded-pill px-4" @onclick="() => viewingEntry = null">Done</button>
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
+@* --- EDIT MODAL (The missing part) --- *@
+@if (editingEntry != null)
+{
+    <div class="modal-backdrop fade show"></div>
+    <div class="modal d-block" tabindex="-1">
+        <div class="modal-dialog modal-dialog-centered modal-lg">
+            <div class="modal-content shadow-lg border-0">
+                <div class="modal-header border-0 bg-light p-4">
+                    <h5 class="modal-title fw-bold">Edit Record</h5>
+                    <button type="button" class="btn-close" @onclick="() => editingEntry = null"></button>
+                </div>
+                <div class="modal-body p-4">
+                    <div class="mb-3">
+                        <label class="small fw-bold text-muted text-uppercase mb-2">Subject</label>
+                        <input type="text" class="form-control bg-light border-0 py-2" @bind="editingEntry.Title" />
+                    </div>
+
+                    <div class="row mb-3">
+                        <div class="col-md-6">
+                            <label class="small fw-bold text-muted text-uppercase mb-2">Primary Mood</label>
+                            <select class="form-select bg-light border-0" @onchange="OnEditPrimaryChange" value="@EditPrimaryMood">
+                                <option value="Positive">Positive</option>
+                                <option value="Neutral">Neutral</option>
+                                <option value="Negative">Negative</option>
+                            </select>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="small fw-bold text-muted text-uppercase mb-2">Secondary Mood</label>
+                            <div class="d-flex flex-wrap gap-1">
+                                @foreach (var m in GetEditFilteredMoods())
+                                {
+                                    <button class="btn btn-sm @(EditSelectedSecondaryMoods.Contains(m) ? "btn-primary" : "btn-light border")" 
+                                            @onclick="() => ToggleEditSecondaryMood(m)">@m</button>
+                                }
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="small fw-bold text-muted text-uppercase mb-2">Entry Content</label>
+                        <div id="editEditor" contenteditable="true" class="ns-editor-area">
+                            @((MarkupString)editingEntry.Content)
+                        </div>
+                    </div>
+
+                    <div>
+                        <label class="small fw-bold text-muted text-uppercase mb-2">Namespace_Tags</label>
+                        <div class="d-flex flex-wrap gap-1" style="max-height: 100px; overflow-y: auto; padding: 10px; background: #f8f9fa; border-radius: 8px;">
+                            @foreach (var tag in PredefinedTags)
+                            {
+                                <span class="ns-tag @(EditSelectedTags.Contains(tag) ? "active-tag" : "")" @onclick="() => ToggleEditTag(tag)">#@tag</span>
+                            }
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer border-0">
+                    <button class="btn btn-light rounded-pill px-4" @onclick="() => editingEntry = null">Discard</button>
+                    <button class="btn btn-ns-primary rounded-pill px-4" @onclick="SaveUpdate">Update Index</button>
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
+@* (PIN Prompt Modal) *@
+@if (IsPinPromptOpen)
+{
+    <div class="modal-backdrop fade show"></div>
+    <div class="modal d-block" tabindex="-1">
+        <div class="modal-dialog modal-sm modal-dialog-centered">
+            <div class="modal-content shadow-lg border-0 rounded-4 p-4 text-center">
+                <div class="h1 text-primary mb-3"><i class="bi bi-cpu"></i></div>
+                <h5 class="fw-bold">Verification Required</h5>
+                <input type="password" maxlength="4" class="form-control text-center fs-2 mb-3 bg-light border-0" @bind="EnteredPin" />
+                <button class="btn btn-ns-primary w-100 py-2" @onclick="CheckPin">Authorize</button>
+                <button class="btn btn-link btn-sm text-muted mt-2" @onclick="() => IsPinPromptOpen = false">Cancel</button>
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    private List<JournalEntry> Entries = new();
+    private Dictionary<string, int> TagBreakdown = new();
+    private string SearchInput = "", ActiveSearchTerm = "", FilterMood = "", SettingsPin = "", EnteredPin = "", OldPinInput = "", FrequentMood = "None";
+    private List<string> EditSelectedTags = new();
+    private DateTime? SelectedDateFilter, ActiveDate;
+    private int TotalEntries = 0, CurrentStreak = 0, LongestStreak = 0, MissedDaysCount = 0, AvgWordCount = 0;
+    private bool IsPinPromptOpen = false, IsChangingPin = false;
+    private JournalEntry? viewingEntry, pendingEntry, editingEntry;
+
+    private string EditPrimaryMood = "Positive";
+    private List<string> EditSelectedSecondaryMoods = new();
+    private readonly List<string> PositiveOptions = new() { "Happy", "Excited", "Relaxed", "Grateful", "Confident" };
+    private readonly List<string> NeutralOptions = new() { "Calm", "Thoughtful", "Curious", "Nostalgic", "Bored" };
+    private readonly List<string> NegativeOptions = new() { "Sad", "Angry", "Stressed", "Lonely", "Anxious" };
+
+    private readonly List<string> PredefinedTags = new() { 
+        "Achievement", "Books", "Coding", "Dream", "Family", "Finance", "Fitness", "Food", "Goals", "Gratitude", 
+        "Health", "Hobby", "Home", "Ideas", "Learning", "Motivation", "Movies", "Music", "Nature", "Pet", 
+        "Productivity", "Project", "Reflection", "Relationship", "Relax", "Routine", "Self-Care", "Social", 
+        "Spiritual", "Stressful", "Travel", "Weather", "Weekend", "Work"
+    };
+
+    protected override void OnInitialized() => LoadData();
+
+    private void LoadData() {
+        var raw = DbService.GetEntries();
+        if (raw != null) {
+            Entries = raw.OrderByDescending(e => e.CreatedAt).ToList();
+            TotalEntries = Entries.Count;
+            if (Entries.Any()) {
+                FrequentMood = Entries.Where(e => !string.IsNullOrEmpty(e.PrimaryMood)).GroupBy(e => e.PrimaryMood).OrderByDescending(g => g.Count()).FirstOrDefault()?.Key ?? "None";
+                CalculateStreaksAndMissed();
+                CalculateInsights();
+            }
+        }
+    }
+
+    private void OnEditPrimaryChange(ChangeEventArgs e) {
+        EditPrimaryMood = e.Value?.ToString() ?? "Positive";
+        EditSelectedSecondaryMoods.Clear();
+    }
+
+    private List<string> GetEditFilteredMoods() => EditPrimaryMood switch {
+        "Positive" => PositiveOptions, "Neutral" => NeutralOptions, "Negative" => NegativeOptions, _ => new()
+    };
+
+    private void ToggleEditSecondaryMood(string m) {
+        if (EditSelectedSecondaryMoods.Contains(m)) EditSelectedSecondaryMoods.Remove(m);
+        else EditSelectedSecondaryMoods.Add(m);
+    }
+
+    private void CalculateInsights() {
+        TagBreakdown.Clear();
+        int totalWords = 0;
+        foreach (var entry in Entries) {
+            totalWords += GetWordCount(entry.Content);
+            var matches = Regex.Matches(entry.Content ?? "", @"#(\w+)");
+            foreach (Match m in matches) {
+                var tag = m.Groups[1].Value;
+                if (TagBreakdown.ContainsKey(tag)) TagBreakdown[tag]++; else TagBreakdown[tag] = 1;
+            }
+        }
+        AvgWordCount = TotalEntries > 0 ? totalWords / TotalEntries : 0;
+        TagBreakdown = TagBreakdown.OrderByDescending(x => x.Value).ToDictionary(x => x.Key, x => x.Value);
+    }
+
+    private void CalculateStreaksAndMissed() {
+        var dates = Entries.Select(e => e.CreatedAt.Date).Distinct().OrderBy(d => d).ToList();
+        if (!dates.Any()) return;
+        int current = 0; DateTime checkDate = DateTime.Today;
+        if (!dates.Contains(checkDate)) checkDate = checkDate.AddDays(-1);
+        while (dates.Contains(checkDate)) { current++; checkDate = checkDate.AddDays(-1); }
+        CurrentStreak = current;
+        int longest = 0, tempCount = 0;
+        for (int i = 0; i < dates.Count; i++) {
+            if (i > 0 && dates[i] == dates[i - 1].AddDays(1)) tempCount++; else tempCount = 1;
+            if (tempCount > longest) longest = tempCount;
+        }
+        LongestStreak = longest;
+        MissedDaysCount = Math.Max(0, ((DateTime.Today - dates.Min()).Days + 1) - dates.Count);
+    }
+
+    private async Task ExecuteCommand(string command, string value = null) {
+        await JSRuntime.InvokeVoidAsync("eval", $"document.execCommand('{command}', false, {(value == null ? "null" : $"'{value}'")})");
+    }
+
+    private int GetWordCount(string content) => string.IsNullOrEmpty(content) ? 0 : Regex.Replace(content, "<.*?>", " ").Split(new[] { ' ', '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries).Length;
+
+    private List<JournalEntry> FilteredEntries => Entries
+        .Where(e => (string.IsNullOrWhiteSpace(ActiveSearchTerm) || (e.Title?.Contains(ActiveSearchTerm, StringComparison.OrdinalIgnoreCase) ?? false) || (e.Content?.Contains(ActiveSearchTerm, StringComparison.OrdinalIgnoreCase) ?? false)))
+        .Where(e => (string.IsNullOrWhiteSpace(FilterMood) || e.PrimaryMood.StartsWith(FilterMood)))
+        .Where(e => !ActiveDate.HasValue || e.CreatedAt.Date == ActiveDate.Value.Date).ToList();
+
+    private void ApplySearch() { ActiveSearchTerm = SearchInput; ActiveDate = SelectedDateFilter; }
+    private void ClearFilters() { SearchInput = ""; ActiveSearchTerm = ""; FilterMood = ""; SelectedDateFilter = null; ActiveDate = null; }
+    private void SearchByTag(string tag) { SearchInput = $"#{tag}"; ApplySearch(); }
+
+    private void HandleViewRequest(JournalEntry entry) {
+        if (!Security.IsPinSet()) viewingEntry = entry;
+        else { pendingEntry = entry; IsPinPromptOpen = true; EnteredPin = ""; }
+    }
+
+    private void CheckPin() {
+        if (Security.VerifyPin(EnteredPin)) { viewingEntry = pendingEntry; IsPinPromptOpen = false; }
+        else JSRuntime.InvokeVoidAsync("alert", "Incorrect PIN");
+    }
+
+    private void UpdatePin() { Security.SetPin(SettingsPin); SettingsPin = ""; LoadData(); }
+    private void ChangePinSafe() { if (Security.VerifyPin(OldPinInput)) { Security.SetPin(SettingsPin); IsChangingPin = false; } }
+
+    private void StartEdit(JournalEntry entry) {
+        editingEntry = new JournalEntry { Id = entry.Id, Title = entry.Title, Content = entry.Content, PrimaryMood = entry.PrimaryMood };
+        if (entry.PrimaryMood.Contains(" | Others: ")) {
+            var parts = entry.PrimaryMood.Split(" | Others: ");
+            EditPrimaryMood = parts[0];
+            EditSelectedSecondaryMoods = parts[1].Split(", ").ToList();
+        } else {
+            EditPrimaryMood = entry.PrimaryMood;
+            EditSelectedSecondaryMoods.Clear();
+        }
+        EditSelectedTags = Regex.Matches(entry.Content ?? "", @"#(\w+)").Select(m => m.Groups[1].Value).Distinct().ToList();
+    }
+
+    private void ToggleEditTag(string t) { 
+        if (EditSelectedTags.Contains(t)) EditSelectedTags.Remove(t); else EditSelectedTags.Add(t); 
+    }
+
+    private async Task SaveUpdate() {
+        var raw = await JSRuntime.InvokeAsync<string>("eval", "document.getElementById('editEditor').innerHTML");
+        var clean = Regex.Replace(raw, @"<div class=""tag-footer"".*?</div>", "", RegexOptions.Singleline);
+        var tagStr = string.Join(" ", EditSelectedTags.Select(t => $"#{t}"));
+        var secondaryStr = EditSelectedSecondaryMoods.Any() ? " | Others: " + string.Join(", ", EditSelectedSecondaryMoods) : "";
+        editingEntry.PrimaryMood = EditPrimaryMood + secondaryStr;
+        editingEntry.Content = clean.Trim() + $"<div class=\"tag-footer\" style=\"margin-top:20px; opacity:0.7; font-size:0.9em;\">{tagStr}</div>";
+        DbService.UpdateEntry(editingEntry);
+        editingEntry = null; LoadData();
+    }
+
+    private void DeleteEntry(int id) { DbService.DeleteEntry(id); LoadData(); }
+    private string GetMoodEmoji(string m) {
+        if (string.IsNullOrEmpty(m)) return "📝";
+        if (m.Contains("Positive")) return "😊";
+        if (m.Contains("Neutral")) return "😐";
+        if (m.Contains("Negative")) return "😔";
+        return "📝";
+    }
+
+    private async Task ExportToPdf(JournalEntry entry) {
+        try {
+            string filePath = await ExportSvc.GenerateSingleEntryPdf(entry);
+            if (System.IO.File.Exists(filePath)) {
+                await Launcher.Default.OpenAsync(new OpenFileRequest { Title = entry.Title, File = new ReadOnlyFile(filePath) });
+            }
+        } catch (Exception ex) { await JSRuntime.InvokeVoidAsync("alert", ex.Message); }
+    }
+}
